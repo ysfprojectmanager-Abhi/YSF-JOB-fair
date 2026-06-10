@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Fair ERP - Secure RBAC Portal</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- SheetJS for Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Admin Analytics Graphics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea { position: absolute; left: 0; top: 0; width: 100%; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- LOGIN SCREEN SCREENPLAY -->
+    <div id="loginGateScreen" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-[100]">
+        <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full mx-4 space-y-6">
+            <div class="text-center flex flex-col items-center">
+                <img src="file:///D:/Abhijeet YSF/Abhijeet/YSF logo/YSF logo/YSF LOGO.jpg" alt="YSF" class="h-12 w-auto object-contain mb-2" onerror="this.style.display='none'">
+                <h2 class="text-xl font-black text-slate-950 tracking-tight">Job Fair ERP Portal</h2>
+                <p class="text-[11px] text-slate-500 font-medium uppercase mt-0.5">Please Authenticate Credentials</p>
+            </div>
+            <form onsubmit="handleSystemLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Select User Role</label>
+                    <select id="loginUser" required class="w-full px-3 py-2 border border-slate-250 rounded-xl font-medium text-sm bg-white focus:outline-indigo-600">
+                        <option value="Abhijeet">Master Admin (Abhijeet)</option>
+                        <option value="Desk1">Desk 1 (F2F Attendance)</option>
+                        <option value="Desk2">Desk 2 (Final Exit Clearance)</option>
+                        <option value="Candidate">Candidate Self-Reg Mode</option>
+                    </select>
+                </div>
+                <div id="passwordInputWrapper" class="relative">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Password</label>
+                    <div class="relative flex items-center">
+                        <input type="password" id="loginPassword" oninput="resetPasswordStyle()" class="w-full px-3 pr-10 py-2 border border-slate-250 rounded-xl focus:outline-indigo-600 text-sm transition-all" placeholder="••••••••">
+                        <button type="button" onclick="togglePasswordVisibility('loginPassword', 'loginPasswordEye')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer z-10" style="background: none; border: none;">
+                            <i id="loginPasswordEye" data-lucide="eye" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-slate-950 hover:bg-black text-white font-bold py-2.5 rounded-xl text-sm transition-all shadow-md cursor-pointer mt-2">
+                    Verify & Enter Terminal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOP SYSTEM HEADER WITH APPLICATION STATUS -->
+    <header class="bg-white border-b border-slate-200 shadow-sm px-6 py-4 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <img src="file:///D:/Abhijeet YSF/Abhijeet/YSF logo/YSF logo/YSF LOGO.jpg" alt="YSF LOGO" class="h-12 w-auto object-contain" onerror="this.style.display='none'; document.getElementById('ysf-fallback').classList.remove('hidden')">
+            <div id="ysf-fallback" class="hidden text-lg font-bold text-indigo-900">YUVASHAKTI FOUNDATION</div>
+            
+            <div class="text-center">
+                <h1 class="text-xl font-black text-slate-950 tracking-tight">JOB FAIR DIGITAL ERP</h1>
+                <div class="flex items-center justify-center gap-2 mt-0.5">
+                    <span id="sessionBadge" class="bg-indigo-50 text-indigo-700 text-[9px] font-black px-2 py-0.5 rounded uppercase">Active Session: Guest</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <img src="file:///D:/Abhijeet YSF/Abhijeet/YSF logo/YSF logo/Skill India LOGO.png" alt="Skill India LOGO" class="h-12 w-auto object-contain" onerror="this.style.display='none'; document.getElementById('si-fallback').classList.remove('hidden')">
+                <div id="si-fallback" class="hidden text-sm font-bold text-emerald-700">Skill India</div>
+                <button onclick="terminateSession()" class="bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 p-2 rounded-xl text-xs font-bold cursor-pointer transition-all" title="Logout">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CORE PANEL WRAPPER -->
+    <main id="appBody" class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6 hidden">
+        
+        <!-- SECTION 1: MASTER ADMIN METRICS & CHARTS -->
+        <div id="adminDashboardSection" class="space-y-6 hidden">
+            <!-- CARDS METRICS GRID -->
+            <section class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                    <div><p class="text-xs font-semibold uppercase text-slate-500">Total Registered</p><h3 id="metric-registered" class="text-3xl font-bold text-slate-900 mt-1">0</h3></div>
+                    <div class="p-3 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="users"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                    <div><p class="text-xs font-semibold uppercase text-slate-500">Present (Desk 1)</p><h3 id="metric-present" class="text-3xl font-bold text-amber-600 mt-1">0</h3></div>
+                    <div class="p-3 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="user-check"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                    <div><p class="text-xs font-semibold uppercase text-slate-500">Completed (Desk 2)</p><h3 id="metric-completed" class="text-3xl font-bold text-emerald-600 mt-1">0</h3></div>
+                    <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg"><i data-lucide="award"></i></div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                    <div><p class="text-xs font-semibold uppercase text-slate-500">Conversion Rate</p><h3 id="metric-conversion" class="text-3xl font-bold text-slate-900 mt-1">0%</h3></div>
+                    <div class="p-3 bg-slate-100 text-slate-700 rounded-lg"><i data-lucide="trending-up"></i></div>
+                </div>
+            </section>
+
+            <!-- ANALYTICS METRIC GRAPH MATRIX -->
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- CHART DISPLAY DOCK -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs lg:col-span-1 flex flex-col items-center justify-center">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 w-full mb-4 flex items-center gap-2"><i data-lucide="pie-chart" class="w-4 h-4 text-indigo-600"></i> Pipeline Distribution</h4>
+                    <div class="w-full max-w-[200px] aspect-square relative">
+                        <canvas id="pipelineLiveChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- QUALIFICATION FILTER CONTROLS IN ADMIN -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs lg:col-span-2 space-y-4">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="filter" class="w-4 h-4 text-slate-500"></i>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Qualification Visibility Matrix</h4>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <template id="qual-toggle-tpl">
+                            <div class="bg-slate-50 p-3 rounded-lg border border-slate-150 flex flex-col justify-between">
+                                <div class="flex justify-between items-start">
+                                    <span class="text-xs font-bold text-slate-600">##QUAL##</span>
+                                    <input type="checkbox" id="toggle-##QUAL##" checked onchange="refreshSystemUI()" class="w-4 h-4 text-indigo-600 border-slate-300 rounded">
+                                </div>
+                                <span id="count-##QUAL##" class="text-xl font-bold text-slate-900 mt-1">0</span>
+                            </div>
+                        </template>
+                        <div id="qual-toggles-container" class="contents"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- VIEW CONTROL SYSTEM NAVIGATION BAR -->
+        <nav id="adminTabsMenu" class="flex border-b border-slate-200 bg-white p-1 rounded-xl shadow-xs gap-1 hidden">
+            <button onclick="switchTab('tab-qr-gate')" id="btn-tab-qr-gate" class="flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all bg-indigo-600 text-white"><i data-lucide="qr-code"></i> Main Banner QR</button>
+            <button onclick="switchTab('tab-f2f')" id="btn-tab-f2f" class="flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-50"><i data-lucide="scan-face"></i> Desk 1 Operation</button>
+            <button onclick="switchTab('tab-exit')" id="btn-tab-exit" class="flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-50"><i data-lucide="log-out"></i> Desk 2 Operation</button>
+            <button onclick="switchTab('tab-master')" id="btn-tab-master" class="flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-50"><i data-lucide="database"></i> Master Control Panel</button>
+            <button onclick="switchTab('tab-passwords')" id="btn-tab-passwords" class="flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-50"><i data-lucide="shield-alert"></i> Access Passwords</button>
+        </nav>
+
+        <!-- SUB VIEW STATION TAB: MAIN QR GENERATOR -->
+        <section id="tab-qr-gate" class="tab-content flex flex-col lg:flex-row gap-6 items-center bg-white p-8 rounded-2xl border border-slate-200 shadow-xs hidden">
+            <div class="flex-1 space-y-4">
+                <div class="inline-flex items-center gap-2 bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Auto-Registration Engine Active</div>
+                <h2 class="text-2xl font-black text-slate-900 tracking-tight">Gate Entry Dynamic Generation</h2>
+                <p class="text-sm text-slate-500 leading-relaxed">System links auto matching metrics configuration map inside localized deployment servers.</p>
+                <div class="pt-2">
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Set Scanner Deployment Endpoint URL:</label>
+                    <input type="text" id="qrLinkInput" oninput="updateGateQR(this.value)" value="https://yuvashakti.org" class="w-full max-w-md px-3 py-2 border border-slate-250 rounded-xl text-xs font-mono focus:outline-indigo-600 bg-slate-50">
+                </div>
+            </div>
+            <div class="w-full lg:w-auto flex flex-col items-center bg-slate-50 p-6 rounded-2xl border border-slate-200">
+                <div id="mainGateQRCode" class="p-4 bg-white border rounded-xl shadow-xs"></div>
+                <span class="text-xs font-mono font-black text-indigo-600 mt-3">SCAN TO OPEN PORTAL</span>
+                <button onclick="window.print()" class="mt-4 bg-slate-900 hover:bg-black text-white text-xs font-bold py-2 px-6 rounded-lg flex items-center gap-2 cursor-pointer shadow-sm"><i data-lucide="printer"></i> Print Gate Banner QR</button>
+            </div>
+        </section>
+
+        <!-- SUB VIEW STATION TAB: DESK 1 - ATTENDANCE -->
+        <section id="tab-f2f" class="tab-content hidden max-w-2xl mx-auto space-y-6">
+            <div id="desk1LiveCounterCard" class="bg-gradient-to-r from-amber-500 to-orange-600 text-white p-5 rounded-xl shadow-md flex justify-between items-center hidden">
+                <div><h4 class="text-xs font-bold uppercase tracking-wider opacity-80">Desk 1 Checked-In Live Pool</h4><p class="text-sm opacity-95">Candidates marked present by your terminal today</p></div>
+                <div id="desk1CountBadge" class="text-4xl font-black px-4 py-1 bg-white/20 rounded-xl">0</div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+                <h2 class="text-lg font-bold text-slate-900 flex items-center justify-center gap-2"><i data-lucide="scan-face" class="text-amber-500"></i> Desk 1: Face-to-Face Interview Entry</h2>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><i data-lucide="search"></i></div>
+                    <input type="text" id="f2fSearch" oninput="handleIntelligentSearch('f2f')" placeholder="Scan Token Pass Code ID or Search Name/Phone..." class="w-full pl-10 pr-4 py-3 border-2 border-slate-200 focus:border-amber-500 focus:outline-none rounded-xl text-sm font-medium shadow-xs">
+                    <div id="f2fSuggestions" class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto hidden z-50"></div>
+                </div>
+                <div id="f2fCard" class="hidden p-5 border rounded-xl bg-slate-50 border-slate-200 space-y-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span id="f2fBadge" class="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Pending</span>
+                            <h3 id="f2fCardName" class="text-lg font-bold text-slate-900 mt-1">-</h3>
+                            <p id="f2fCardId" class="text-xs font-mono text-slate-500 font-bold">-</p>
+                        </div>
+                        <div id="f2fCardQual" class="px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-lg text-xs font-bold">-</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-xs border-t border-slate-200/60 pt-3">
+                        <div><span class="text-slate-400 block">Calling Phone</span><strong id="f2fCardPhone" class="text-slate-700">-</strong></div>
+                        <div><span class="text-slate-400 block">Trade Matrix</span><strong id="f2fCardTrade" class="text-slate-700">-</strong></div>
+                    </div>
+                    <button onclick="markF2FAttendance()" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl cursor-pointer flex items-center justify-center gap-2 shadow-sm"><i data-lucide="check-square"></i> Approve Candidate Check-In</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SUB VIEW STATION TAB: DESK 2 - EXIT INTERVIEW -->
+        <section id="tab-exit" class="tab-content hidden max-w-2xl mx-auto space-y-6">
+            <div id="desk2LiveCounterCard" class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white p-5 rounded-xl shadow-md flex justify-between items-center hidden">
+                <div><h4 class="text-xs font-bold uppercase tracking-wider opacity-80">Desk 2 Clearance Closed Pool</h4><p class="text-sm opacity-95">Total complete structural interviews signed out</p></div>
+                <div id="desk2CountBadge" class="text-4xl font-black px-4 py-1 bg-white/20 rounded-xl">0</div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+                <h2 class="text-lg font-bold text-slate-900 flex items-center justify-center gap-2"><i data-lucide="log-out" class="text-emerald-600"></i> Desk 2: Final Exit Interview Sign-Off</h2>
+                <div class="relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400"><i data-lucide="search"></i></div>
+                    <input type="text" id="exitSearch" oninput="handleIntelligentSearch('exit')" placeholder="Scan Token Pass Code ID or Search Name/Phone..." class="w-full pl-10 pr-4 py-3 border-2 border-slate-200 focus:border-emerald-500 focus:outline-none rounded-xl text-sm font-medium shadow-xs">
+                    <div id="exitSuggestions" class="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto hidden z-50"></div>
+                </div>
+                <div id="exitCard" class="hidden p-5 border rounded-xl bg-slate-50 border-slate-200 space-y-4">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <span id="exitBadge" class="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">-</span>
+                            <h3 id="exitCardName" class="text-lg font-bold text-slate-900 mt-1">-</h3>
+                            <p id="exitCardId" class="text-xs font-mono text-slate-500 font-bold">-</p>
+                        </div>
+                        <div id="exitCardQual" class="px-3 py-1 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-lg text-xs font-bold">-</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-xs border-t border-slate-200/60 pt-3">
+                        <div><span class="text-slate-400 block">Calling Phone</span><strong id="exitCardPhone" class="text-slate-700">-</strong></div>
+                        <div><span class="text-slate-400 block">Trade Details</span><strong id="exitCardTrade" class="text-slate-700">-</strong></div>
+                    </div>
+                    <button onclick="markExitAttendance()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl cursor-pointer flex items-center justify-center gap-2 shadow-sm"><i data-lucide="award"></i> Finalize Interview & Clear Exit Pass</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SUB VIEW STATION TAB: MASTER CONTROL STORAGE PANEL -->
+        <section id="tab-master" class="tab-content hidden space-y-6">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row justify-between items-center gap-6">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i data-lucide="file-spreadsheet" class="text-emerald-600"></i> Synchronous Matrix Control Panel</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Import datasets from bulk Excel systems or process complete purge parameters securely.</p>
+                </div>
+                <div class="flex flex-wrap gap-3 w-full md:w-auto">
+                    <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="importExcelDatabase(event)">
+                    <button onclick="document.getElementById('excelFileInput').click()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer border border-slate-250"><i data-lucide="upload-cloud"></i> Upload Excel</button>
+                    <button onclick="exportMasterDatabase()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm"><i data-lucide="download"></i> Export live Report</button>
+                    <button onclick="triggerBulkSystemReset()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm"><i data-lucide="trash-2"></i> Clear DB for Next Job Fair</button>
+                </div>
+            </div>
+
+            <!-- ENTIRE DATAFRAME VIEW ENGINE -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Master Synchronized Database Table</h3>
+                    <input type="text" id="tableSearch" oninput="renderTable()" placeholder="Search active datatable row segments..." class="w-full sm:w-72 px-3 py-1.5 border border-slate-250 rounded-lg text-xs bg-white focus:outline-indigo-500">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 uppercase">
+                                <th class="p-3">ID</th>
+                                <th class="p-3">Full Name</th>
+                                <th class="p-3">Phone</th>
+                                <th class="p-3">Qualification</th>
+                                <th class="p-3">Trade Detail Track</th>
+                                <th class="p-3">Pipeline Status</th>
+                                <th class="p-3">Timestamps Records</th>
+                            </tr>
+                        </thead>
+                        <tbody id="masterTableBody" class="divide-y divide-slate-150"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SUB VIEW STATION TAB: ACCESS MANAGEMENT CONTROL -->
+        <section id="tab-passwords" class="tab-content hidden max-w-xl mx-auto bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-6">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700 border-b border-slate-100 pb-2 flex items-center gap-2"><i data-lucide="lock" class="text-indigo-600"></i> Update Access Terminal Passwords</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Master Admin (Abhijeet) Password</label>
+                    <div class="flex gap-2 relative items-center">
+                        <input type="password" id="pw-Abhijeet" class="flex-1 px-3 pr-10 py-1.5 border border-slate-250 rounded-xl text-xs font-mono font-bold focus:outline-indigo-600">
+                        <button type="button" onclick="togglePasswordVisibility('pw-Abhijeet', 'pwAbhijeetEye')" class="absolute right-24 text-slate-400 hover:text-slate-600 cursor-pointer">
+                            <i id="pwAbhijeetEye" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="saveUpdatedPassword('Abhijeet')" class="bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-xl cursor-pointer">Update</button>
+                    </div>
+                </div>
+                <hr class="border-slate-100">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Desk 1 (F2F Operator) Password</label>
+                    <div class="flex gap-2 relative items-center">
+                        <input type="password" id="pw-Desk1" class="flex-1 px-3 pr-10 py-1.5 border border-slate-250 rounded-xl text-xs font-mono font-bold focus:outline-indigo-600">
+                        <button type="button" onclick="togglePasswordVisibility('pw-Desk1', 'pwDesk1Eye')" class="absolute right-24 text-slate-400 hover:text-slate-600 cursor-pointer">
+                            <i id="pwDesk1Eye" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="saveUpdatedPassword('Desk1')" class="bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-xl cursor-pointer">Update</button>
+                    </div>
+                </div>
+                <hr class="border-slate-100">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Desk 2 (Exit Operator) Password</label>
+                    <div class="flex gap-2 relative items-center">
+                        <input type="password" id="pw-Desk2" class="flex-1 px-3 pr-10 py-1.5 border border-slate-250 rounded-xl text-xs font-mono font-bold focus:outline-indigo-600">
+                        <button type="button" onclick="togglePasswordVisibility('pw-Desk2', 'pwDesk2Eye')" class="absolute right-24 text-slate-400 hover:text-slate-600 cursor-pointer">
+                            <i id="pwDesk2Eye" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="saveUpdatedPassword('Desk2')" class="bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-xl cursor-pointer">Update</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- SECTION 2: CANDIDATE REGISTRATION -->
+    <main id="candidateViewSection" class="hidden flex-1 max-w-xl w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
+        <div id="candidateFormPanel" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-md space-y-6">
+            <div class="text-center">
+                <span class="bg-emerald-50 text-emerald-700 text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">Self Registration Portal</span>
+                <h2 class="text-xl font-extrabold text-slate-900 mt-2">Apni Profile Create Karein</h2>
+            </div>
+            <form id="selfRegForm" onsubmit="handleCandidateSelfRegistration(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Full Name *</label>
+                    <input type="text" id="selfName" required class="w-full px-3 py-2 border border-slate-250 rounded-xl text-sm focus:outline-indigo-600">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Mobile Number *</label>
+                        <input type="tel" id="selfCallMobile" required class="w-full px-3 py-2 border border-slate-250 rounded-xl text-sm focus:outline-indigo-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Highest Qualification *</label>
+                        <select id="selfQual" required class="w-full px-3 py-2 border border-slate-250 rounded-xl text-sm bg-white focus:outline-indigo-600">
+                            <option value="10th">10th</option>
+                            <option value="12th">12th</option>
+                            <option value="ITI">ITI</option>
+                            <option value="Diploma">Diploma</option>
+                            <option value="Graduate">Graduate</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Trade Info / Branch Specialization</label>
+                    <input type="text" id="selfTrade" placeholder="e.g. Fitter / Electrician / Mech" class="w-full px-3 py-2 border border-slate-250 rounded-xl text-sm focus:outline-indigo-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Native Place / Hometown</label>
+                    <input type="text" id="selfNative" class="w-full px-3 py-2 border border-slate-250 rounded-xl text-sm focus:outline-indigo-600">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition-all shadow-sm cursor-pointer">Generate Token Gate Pass Code</button>
+            </form>
+        </div>
+
+        <!-- PRINT COMPONENT TOKEN -->
+        <div id="candidatePassPanel" class="hidden bg-white p-6 rounded-2xl border border-slate-200 shadow-lg text-center space-y-6">
+            <div class="flex flex-col items-center">
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-full mb-2"><i data-lucide="check-circle-2" class="w-8 h-8"></i></div>
+                <h3 class="text-lg font-black text-slate-900">Registration Complete!</h3>
+                <p class="text-xs text-slate-500 mt-1">Please take a screenshot and show it at the desk matrix.</p>
+            </div>
+            <div id="printArea" class="max-w-[240px] mx-auto p-4 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center bg-slate-50">
+                <span class="text-[9px] font-bold text-slate-400 tracking-widest uppercase mb-1">JOB FAIR PASSPORT TOKEN</span>
+                <div id="selfQrOutput" class="my-2 p-2 bg-white border rounded-xl shadow-sm"></div>
+                <h4 id="selfPassName" class="text-base font-black text-slate-900 truncate w-full">-</h4>
+                <p id="selfPassId" class="text-xs font-mono font-bold text-indigo-600 mt-0.5">-</p>
+                <span id="selfPassQual" class="mt-2 text-[10px] bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded">-</span>
+            </div>
+            <button onclick="resetSelfRegForm()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs cursor-pointer">Register Another Profile Candidate</button>
+        </div>
+    </main>
+
+    <!-- FOOTER SIGNATURE DESIGN -->
+    <footer class="bg-white border-t border-slate-200 py-3 text-center text-[11px] font-medium text-slate-400 tracking-wide select-none">
+        Designed by Abhijeet Khabade
+    </footer>
+
+    <!-- SYSTEM ALGORITHM JAVASCRIPT ENGINE -->
+    <script>
+        let systemCredentials = JSON.parse(localStorage.getItem('jf_credentials')) || {
+            'Abhijeet': 'Data@2026',
+            'Desk1': 'Ysf@123',
+            'Desk2': 'Ysf@124'
+        };
+
+        let candidates = JSON.parse(localStorage.getItem('jf_candidates')) || [];
+        let currentSelectedCandidateId = null;
+        let activeCurrentUserRole = null;
+        let pipelineChartInstance = null;
+        
+        const qualifications = ['10th', '12th', 'ITI', 'Diploma', 'Graduate'];
+        const crossChannelCommunication = new BroadcastChannel('job_fair_rbac_sync_channel');
+
+        crossChannelCommunication.onmessage = (msgEvent) => {
+            if (msgEvent?.data?.type === 'SYNC_STATE_RBAC') {
+                candidates = msgEvent.data.candidates;
+                systemCredentials = msgEvent.data.credentials;
+                localStorage.setItem('jf_candidates', JSON.stringify(candidates));
+                localStorage.setItem('jf_credentials', JSON.stringify(systemCredentials));
+                refreshSystemUI();
+            }
+        };
+
+        function commitAndBroadcastSystemState() {
+            localStorage.setItem('jf_candidates', JSON.stringify(candidates));
+            localStorage.setItem('jf_credentials', JSON.stringify(systemCredentials));
+            crossChannelCommunication.postMessage({
+                type: 'SYNC_STATE_RBAC',
+                candidates: candidates,
+                credentials: systemCredentials
+            });
+            refreshSystemUI();
+        }
+
+        function togglePasswordVisibility(inputId, eyeIconId) {
+            const field = document.getElementById(inputId);
+            const icon = document.getElementById(eyeIconId);
+            if (field.type === "password") {
+                field.type = "text";
+                icon.setAttribute("data-lucide", "eye-off");
+            } else {
+                field.type = "password";
+                icon.setAttribute("data-lucide", "eye");
+            }
+            lucide.createIcons();
+        }
+
+        function resetPasswordStyle() {
+            const field = document.getElementById('loginPassword');
+            field.classList.remove('border-rose-500', 'bg-rose-50/50');
+            field.classList.add('border-slate-250');
+        }
+
+        document.getElementById('loginUser').addEventListener('change', function() {
+            const pwdInput = document.getElementById('passwordInputWrapper');
+            if (this.value === 'Candidate') {
+                pwdInput.classList.add('hidden');
+            } else {
+                pwdInput.classList.remove('hidden');
+            }
+        });
+
+        function handleSystemLogin(event) {
+            event.preventDefault();
+            const user = document.getElementById('loginUser').value;
+            const passwordField = document.getElementById('loginPassword');
+            const inputPw = passwordField.value;
+
+            if (user === 'Candidate') {
+                activeCurrentUserRole = 'Candidate';
+                launchUserInterfaceTerminal();
+                return;
+            }
+
+            if (systemCredentials[user] === inputPw) {
+                activeCurrentUserRole = user;
+                launchUserInterfaceTerminal();
+            } else {
+                passwordField.classList.remove('border-slate-250');
+                passwordField.classList.add('border-rose-500', 'bg-rose-50/50');
+                alert("⛔ Error: Incorrect Password Entered! Please try again.");
+            }
+        }
+
+        function launchUserInterfaceTerminal() {
+            document.getElementById('loginGateScreen').classList.add('hidden');
+            document.getElementById('appBody').classList.remove('hidden');
+            document.getElementById('candidateViewSection').classList.add('hidden');
+            document.getElementById('adminDashboardSection').classList.add('hidden');
+            document.getElementById('adminTabsMenu').classList.add('hidden');
+            
+            document.getElementById('desk1LiveCounterCard').classList.add('hidden');
+            document.getElementById('desk2LiveCounterCard').classList.add('hidden');
+
+            document.getElementById('sessionBadge').innerText = `Active Session: ${activeCurrentUserRole}`;
+
+            if (activeCurrentUserRole === 'Abhijeet') {
+                document.getElementById('adminDashboardSection').classList.remove('hidden');
+                document.getElementById('adminTabsMenu').classList.remove('hidden');
+                switchTab('tab-qr-gate');
+                initilizeAnalyticsGraphData();
+            } else if (activeCurrentUserRole === 'Desk1') {
+                document.getElementById('adminTabsMenu').classList.add('hidden');
+                document.getElementById('desk1LiveCounterCard').classList.remove('hidden');
+                switchTab('tab-f2f');
+            } else if (activeCurrentUserRole === 'Desk2') {
+                document.getElementById('adminTabsMenu').classList.add('hidden');
+                document.getElementById('desk2LiveCounterCard').classList.remove('hidden');
+                switchTab('tab-exit');
+            } else if (activeCurrentUserRole === 'Candidate') {
+                document.getElementById('appBody').classList.add('hidden');
+                document.getElementById('candidateViewSection').classList.remove('hidden');
+                resetSelfRegForm();
+            }
+            
+            document.getElementById('pw-Abhijeet').value = systemCredentials['Abhijeet'];
+            document.getElementById('pw-Desk1').value = systemCredentials['Desk1'];
+            document.getElementById('pw-Desk2').value = systemCredentials['Desk2'];
+
+            lucide.createIcons();
+            refreshSystemUI();
+        }
+
+        function terminateSession() {
+            activeCurrentUserRole = null;
+            document.getElementById('loginPassword').value = '';
+            resetPasswordStyle();
+            document.getElementById('appBody').classList.add('hidden');
+            document.getElementById('candidateViewSection').classList.add('hidden');
+            document.getElementById('loginGateScreen').classList.remove('hidden');
+            document.getElementById('loginUser').value = 'Abhijeet';
+            document.getElementById('passwordInputWrapper').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const container = document.getElementById('qual-toggles-container');
+            const template = document.getElementById('qual-toggle-tpl').innerHTML;
+            container.innerHTML = qualifications.map(q => template.replaceAll('##QUAL##', q)).join('');
+
+            const localTargetURL = window.location.href.startsWith('file:') ? "https://yuvashakti.org" : window.location.href;
+            document.getElementById('qrLinkInput').value = localTargetURL;
+            updateGateQR(localTargetURL);
+
+            lucide.createIcons();
+        });
+
+        function updateGateQR(url) {
+            const box = document.getElementById('mainGateQRCode');
+            box.innerHTML = "";
+            new QRCode(box, { text: url, width: 170, height: 170 });
+        }
+
+        function saveUpdatedPassword(targetUser) {
+            const inputVal = document.getElementById(`pw-${targetUser}`).value.trim();
+            if (!inputVal) { alert("Password input line cannot remain empty."); return; }
+            systemCredentials[targetUser] = inputVal;
+            commitAndBroadcastSystemState();
+            alert(`🔑 ${targetUser} Access Password Updated Successfully!`);
+        }
+
+        function switchTab(tabId) {
+            if (activeCurrentUserRole === 'Desk1' && tabId !== 'tab-f2f') return;
+            if (activeCurrentUserRole === 'Desk2' && tabId !== 'tab-exit') return;
+
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(tabId).classList.remove('hidden');
+            
+            ['qr-gate', 'f2f', 'exit', 'master', 'passwords'].forEach(t => {
+                const btn = document.getElementById(`btn-tab-${t}`);
+                if (!btn) return;
+                if (`tab-${t}` === tabId) {
+                    btn.className = "flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all bg-indigo-600 text-white";
+                } else {
+                    btn.className = "flex-1 py-3 px-4 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all text-slate-600 hover:bg-slate-50";
+                }
+            });
+            lucide.createIcons();
+        }
+
+        function refreshSystemUI() {
+            const desk1Count = candidates.filter(c => c.status === 'Desk Attendance' || c.status === 'Interviewed').length;
+            const desk2Count = candidates.filter(c => c.status === 'Interviewed').length;
+
+            const d1Badge = document.getElementById('desk1CountBadge');
+            const d2Badge = document.getElementById('desk2CountBadge');
+            if(d1Badge) d1Badge.innerText = desk1Count;
+            if(d2Badge) d2Badge.innerText = desk2Count;
+
+            if (activeCurrentUserRole !== 'Abhijeet') { return; }
+
+            const activeQuals = {};
+            qualifications.forEach(q => {
+                const checkbox = document.getElementById(`toggle-${q}`);
+                activeQuals[q] = checkbox ? checkbox.checked : true;
+            });
+
+            const counts = { '10th': 0, '12th': 0, 'ITI': 0, 'Diploma': 0, 'Graduate': 0 };
+            candidates.forEach(c => { if(counts[c.qualification] !== undefined) counts[c.qualification]++; });
+            qualifications.forEach(q => { 
+                const el = document.getElementById('count-'+q);
+                if(el) el.innerText = counts[q]; 
+            });
+
+            const subSet = candidates.filter(c => activeQuals[c.qualification] === true);
+            const regCount = subSet.length;
+            const f2fCount = subSet.filter(c => c.status === 'Desk Attendance' || c.status === 'Interviewed').length;
+            const outCount = subSet.filter(c => c.status === 'Interviewed').length;
+            const ratio = regCount > 0 ? Math.round((f2fCount / regCount) * 100) : 0;
+
+            document.getElementById('metric-registered').innerText = regCount;
+            document.getElementById('metric-present').innerText = f2fCount;
+            document.getElementById('metric-completed').innerText = outCount;
+            document.getElementById('metric-conversion').innerText = `${ratio}%`;
+
+            updateAnalyticsGraphViewData(regCount - f2fCount, f2fCount - outCount, outCount);
+            renderTable();
+            lucide.createIcons();
+        }
+
+        function initilizeAnalyticsGraphData() {
+            const ctx = document.getElementById('pipelineLiveChart').getContext('2d');
+            if(pipelineChartInstance) { pipelineChartInstance.destroy(); }
+            pipelineChartInstance = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Gate Reg', 'At Desk 1', 'Cleared Desk 2'],
+                    datasets: [{
+                        data: [0, 0, 0],
+                        backgroundColor: ['#6366f1', '#f59e0b', '#10b981'],
+                        borderWidth: 1
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function updateAnalyticsGraphViewData(gate, d1, d2) {
+            if(!pipelineChartInstance) return;
+            pipelineChartInstance.data.datasets[0].data = [gate, d1, d2];
+            pipelineChartInstance.update();
+        }
+
+        function handleCandidateSelfRegistration(e) {
+            e.preventDefault();
+            const name = document.getElementById('selfName').value.trim();
+            const mobile = document.getElementById('selfCallMobile').value.trim();
+            const qual = document.getElementById('selfQual').value;
+            const trade = document.getElementById('selfTrade').value.trim() || '-';
+            const native = document.getElementById('selfNative').value.trim() || '-';
+
+            const generatedTokenPassId = `JF2026-${Math.floor(1000 + Math.random() * 9000)}`;
+            const payload = {
+                id: generatedTokenPassId, name, callingMobile: mobile, whatsappMobile: mobile,
+                qualification: qual, tradeDetails: trade, nativePlace: native,
+                status: 'Registered', regTime: new Date().toLocaleTimeString(), f2fTime: '-', exitTime: '-'
+            };
+
+            candidates.unshift(payload);
+            commitAndBroadcastSystemState();
+
+            document.getElementById('selfPassName').innerText = name;
+            document.getElementById('selfPassId').innerText = `ID: ${generatedTokenPassId}`;
+            document.getElementById('selfPassQual').innerText = qual;
+            
+            document.getElementById('selfQrOutput').innerHTML = "";
+            new QRCode(document.getElementById('selfQrOutput'), { text: generatedTokenPassId, width: 130, height: 130 });
+
+            document.getElementById('candidateFormPanel').classList.add('hidden');
+            document.getElementById('candidatePassPanel').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function resetSelfRegForm() {
+            document.getElementById('selfRegForm').reset();
+            document.getElementById('candidateFormPanel').classList.remove('hidden');
+            document.getElementById('candidatePassPanel').classList.add('hidden');
+            lucide.createIcons();
+        }
+
+        function handleIntelligentSearch(prefix) {
+            const query = document.getElementById(`${prefix}Search`).value.toLowerCase().trim();
+            const sigBox = document.getElementById(`${prefix}Suggestions`);
+            if(!query) { sigBox.classList.add('hidden'); return; }
+
+            const matches = candidates.filter(c => {
+                return `${c.id} ${c.name} ${c.callingMobile}`.toLowerCase().includes(query);
+            });
+
+            if(matches.length === 0) {
+                sigBox.innerHTML = `<div class="p-3 text-xs text-slate-400">No profile found...</div>`;
+                sigBox.classList.remove('hidden');
+                return;
+            }
+
+            sigBox.innerHTML = matches.map(c => `
+                <div onclick="loadDeskCard('${c.id}', '${prefix}')" class="p-3 border-b border-slate-100 hover:bg-slate-50 cursor-pointer text-xs flex justify-between items-center">
+                    <div><strong>${c.name}</strong><br><span class="text-[10px] font-mono text-slate-400">${c.id} | ${c.callingMobile}</span></div>
+                    <span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold">${c.qualification}</span>
+                </div>
+            `).join('');
+            sigBox.classList.remove('hidden');
+        }
+
+        function loadDeskCard(id, prefix) {
+            const target = candidates.find(item => item.id === id);
+            if(!target) return;
+            currentSelectedCandidateId = id;
+            document.getElementById(`${prefix}Suggestions`).classList.add('hidden');
+            document.getElementById(`${prefix}Search`).value = target.id;
+
+            document.getElementById(`${prefix}CardName`).innerText = target.name;
+            document.getElementById(`${prefix}CardId`).innerText = `ID: ${target.id}`;
+            document.getElementById(`${prefix}CardQual`).innerText = target.qualification;
+            document.getElementById(`${prefix}CardPhone`).innerText = target.callingMobile;
+            document.getElementById(`${prefix}CardTrade`).innerText = target.tradeDetails;
+            document.getElementById(`${prefix}Badge`).innerText = target.status;
+            document.getElementById(`${prefix}Card`).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function markF2FAttendance() {
+            if(!currentSelectedCandidateId) return;
+            const idx = candidates.findIndex(c => c.id === currentSelectedCandidateId);
+            if(idx !== -1) {
+                candidates[idx].status = 'Desk Attendance';
+                candidates[idx].f2fTime = new Date().toLocaleTimeString();
+                commitAndBroadcastSystemState();
+                document.getElementById('f2fCard').classList.add('hidden');
+                document.getElementById('f2fSearch').value = '';
+            }
+        }
+
+        function markExitAttendance() {
+            if(!currentSelectedCandidateId) return;
+            const idx = candidates.findIndex(c => c.id === currentSelectedCandidateId);
+            if(idx !== -1) {
+                if (candidates[idx].status !== 'Desk Attendance') {
+                    const bypass = confirm("⚠️ Warning: Is candidate ne Desk 1 Attendance mark nahi ki hai. Kya aap direct out clearance dena chahte hain?");
+                    if (!bypass) return;
+                }
+                candidates[idx].status = 'Interviewed';
+                candidates[idx].exitTime = new Date().toLocaleTimeString();
+                commitAndBroadcastSystemState();
+                document.getElementById('exitCard').classList.add('hidden');
+                document.getElementById('exitSearch').value = '';
+            }
+        }
+
+        function importExcelDatabase(evt) {
+            const file = evt.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                let counter = 0;
+
+                rows.forEach(row => {
+                    const name = row['Candidate Full Name'] || row['Name'];
+                    if (!name) return;
+                    const phone = row['Mobile Number (Calling)'] || row['Phone'] || '-';
+                    const trade = row['Education/Last Passing \n(With Trade)'] || row['Education/Last Passing (With Trade)'] || '-';
+                    
+                    let q = String(row['Qualification'] || '').trim();
+                    if (!qualifications.includes(q)) {
+                        const low = String(trade + ' ' + q).toLowerCase();
+                        if (low.includes('iti') || low.includes('fitter')) q = 'ITI';
+                        else if (low.includes('diploma')) q = 'Diploma';
+                        else if (low.includes('graduate')) q = 'Graduate';
+                        else if (low.includes('12th')) q = '12th';
+                        else q = '10th';
+                    }
+
+                    // STRICT UPDATE: Jab bhi data import hoga, status 'Registered' aur baki flags '-' rahenge.
+                    candidates.push({
+                        id: `JF2026-${Math.floor(1000 + Math.random() * 9000)}`,
+                        name: String(name).trim(), 
+                        callingMobile: String(phone).trim(), 
+                        whatsappMobile: String(phone).trim(),
+                        qualification: q, 
+                        tradeDetails: String(trade).trim(), 
+                        nativePlace: '-',
+                        status: 'Registered', 
+                        regTime: 'Imported', 
+                        f2fTime: '-', 
+                        exitTime: '-'
+                    });
+                    counter++;
+                });
+                if(counter > 0) { 
+                    alert(`✅ Success: ${counter} records added into pipeline successfully!`); 
+                    commitAndBroadcastSystemState(); 
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function renderTable() {
+            const body = document.getElementById('masterTableBody');
+            if(!body) return;
+            const find = document.getElementById('tableSearch').value.toLowerCase().trim();
+            
+            const activeQuals = {};
+            qualifications.forEach(q => { 
+                const checkbox = document.getElementById(`toggle-${q}`);
+                activeQuals[q] = checkbox ? checkbox.checked : true; 
+            });
+
+            const res = candidates.filter(c => {
+                return activeQuals[c.qualification] && `${c.id} ${c.name} ${c.callingMobile}`.toLowerCase().includes(find);
+            });
+
+            if(res.length === 0) {
+                body.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-400">No records inside database viewport matches conditions.</td></tr>`;
+                return;
+            }
+
+            body.innerHTML = res.map(c => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="p-3 font-mono font-bold text-indigo-600">${c.id}</td>
+                    <td class="p-3 font-bold text-slate-900">${c.name}</td>
+                    <td class="p-3 text-slate-600">${c.callingMobile}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 rounded font-bold">${c.qualification}</span></td>
+                    <td class="p-3 text-slate-500 truncate max-w-xs">${c.tradeDetails}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${c.status==='Registered'?'bg-slate-100 text-slate-600':c.status==='Desk Attendance'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800'}">${c.status}</span></td>
+                    <td class="p-3 text-[10px] text-slate-400 font-medium">Reg: ${c.regTime}<br>F2F: <span class="text-amber-600">${c.f2fTime}</span><br>Exit: <span class="text-emerald-600">${c.exitTime}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function exportMasterDatabase() {
+            if(candidates.length === 0) { alert("Data registry matrix is empty."); return; }
+            const sheet = XLSX.utils.json_to_sheet(candidates);
+            const book = XLSX.utils.book_new();
+            XLSX.book_append_sheet(book, sheet, "JobFair Live Metrics");
+            XLSX.writeFile(book, "Job_Fair_Live_Secure_Report.xlsx");
+        }
+
+        // STRICT SYSTEM BLANK CONTEXT FUNCTION
+        function triggerBulkSystemReset() {
+            if(confirm("🚨 WARNING: Kya aap such mein poora database clean karna chahte hain? Purana saara data clear ho jayega.")) {
+                if(prompt("Confirm karne ke liye capital letters mein 'YES' likhein:") === "YES") {
+                    candidates = [];
+                    // Local Storage clear parameters
+                    localStorage.removeItem('jf_candidates');
+                    
+                    crossChannelCommunication.postMessage({
+                        type: 'SYNC_STATE_RBAC',
+                        candidates: [],
+                        credentials: systemCredentials
+                    });
+                    
+                    refreshSystemUI();
+                    alert("🗑️ Database successfully reset! Ab aap nayi Excel sheet upload kar sakte hain.");
+                }
+            }
+        }
+    </script>
+</body>
+</html>
